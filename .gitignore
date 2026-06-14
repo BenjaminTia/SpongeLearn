@@ -1,0 +1,14 @@
+node_modules/
+.next/
+.turbo/
+dist/
+*.pyc
+__pycache__/
+.env
+.env.local
+.env.production
+*.log
+public/uploads/*
+!.gitkeep
+.DS_Store
+coverage/

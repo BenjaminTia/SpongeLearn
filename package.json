@@ -1,0 +1,22 @@
+{
+  "name": "sponge-learn",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "db:generate": "cd apps/web && npx prisma generate",
+    "db:push": "cd apps/web && npx prisma db push",
+    "db:migrate": "cd apps/web && npx prisma migrate dev",
+    "db:seed": "cd apps/web && npx prisma db seed",
+    "worker:dev": "cd apps/worker && python3 -m uvicorn main:app --reload --port 8001",
+    "worker:install": "cd apps/worker && pip3 install -r requirements.txt"
+  },
+  "devDependencies": {
+    "turbo": "^2.0.0"
+  }
+}

@@ -1,0 +1,256 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id              String            @id @default(cuid())
+  email           String            @unique
+  name            String?
+  avatarUrl       String?
+  hashedPassword  String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+  documents       Document[]
+  studySessions   StudySession[]
+  userProgress    UserProgress[]
+  reviewSchedules ReviewSchedule[]
+  settings        Json?
+}
+
+model Document {
+  id             String          @id @default(cuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title          String
+  sourceType     String
+  fileKey        String
+  fileName       String
+  fileSize       Int
+  pageCount      Int?
+  status         String          @default("uploaded")
+  progress       Int             @default(0)
+  errorMessage   String?
+  metadata       Json?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  parseJobs      ParseJob[]
+  parsedBlocks   ParsedBlock[]
+  outlineNodes   OutlineNode[]
+  concepts       Concept[]
+  notePages      NotePage[]
+  flashcards     Flashcard[]
+  quizzes        Quiz[]
+  studySessions  StudySession[]
+  userProgress   UserProgress[]
+  reviewSchedules ReviewSchedule[]
+}
+
+model ParseJob {
+  id           String    @id @default(cuid())
+  documentId   String
+  document     Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  stage        String
+  status       String    @default("pending")
+  error        String?
+  result       Json?
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([documentId, stage])
+}
+
+model ParsedBlock {
+  id         String   @id @default(cuid())
+  documentId String
+  document   Document @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  blockType  String
+  level      Int      @default(0)
+  content    String   @db.Text
+  sourceRef  String?
+  orderIndex Int
+  parentId   String?
+  metadata   Json?
+
+  @@index([documentId, orderIndex])
+}
+
+model OutlineNode {
+  id         String     @id @default(cuid())
+  documentId String
+  document   Document   @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  parentId   String?
+  parent     OutlineNode?  @relation("OutlineTree", fields: [parentId], references: [id])
+  children   OutlineNode[] @relation("OutlineTree")
+  title      String
+  nodeType   String
+  orderIndex Int
+  sourceRef  String?
+  concepts   Concept[]
+
+  @@index([documentId, orderIndex])
+}
+
+model Concept {
+  id            String       @id @default(cuid())
+  documentId    String
+  document      Document     @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  outlineNodeId String?
+  outlineNode   OutlineNode? @relation(fields: [outlineNodeId], references: [id])
+  title         String
+  description   String?
+  difficulty    String       @default("standard")
+  orderIndex    Int
+  sourceRefs    Json?
+  metadata      Json?
+
+  prerequisites  ConceptEdge[] @relation("Prerequisite")
+  dependents     ConceptEdge[] @relation("Dependent")
+  notePages      NotePage[]
+}
+
+model ConceptEdge {
+  id             String  @id @default(cuid())
+  prerequisiteId String
+  prerequisite   Concept @relation("Prerequisite", fields: [prerequisiteId], references: [id], onDelete: Cascade)
+  dependentId    String
+  dependent      Concept @relation("Dependent", fields: [dependentId], references: [id], onDelete: Cascade)
+  whyNeeded      String?
+
+  @@unique([prerequisiteId, dependentId])
+}
+
+model NotePage {
+  id               String            @id @default(cuid())
+  documentId       String
+  document         Document          @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  conceptId        String?
+  concept          Concept?          @relation(fields: [conceptId], references: [id])
+  title            String
+  difficulty       String            @default("standard")
+  content          Json
+  sourceRefs       Json?
+  orderIndex       Int
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  sections         NoteSection[]
+  flashcards       Flashcard[]
+  quizQuestions    QuizQuestion[]
+  practiceProblems PracticeProblem[]
+  userProgress     UserProgress[]
+}
+
+model NoteSection {
+  id          String   @id @default(cuid())
+  notePageId  String
+  notePage    NotePage @relation(fields: [notePageId], references: [id], onDelete: Cascade)
+  sectionType String
+  heading     String?
+  content     String   @db.Text
+  orderIndex  Int
+}
+
+model Flashcard {
+  id           String    @id @default(cuid())
+  documentId   String
+  document     Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  notePageId   String?
+  notePage     NotePage? @relation(fields: [notePageId], references: [id])
+  conceptId    String?
+  front        String    @db.Text
+  back         String    @db.Text
+  difficulty   String    @default("standard")
+  reviewCount  Int       @default(0)
+  lastReviewed DateTime?
+  nextReview   DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+model Quiz {
+  id          String        @id @default(cuid())
+  documentId  String
+  document    Document      @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  title       String
+  description String?
+  questions   QuizQuestion[]
+  createdAt   DateTime      @default(now())
+}
+
+model QuizQuestion {
+  id           String        @id @default(cuid())
+  quizId       String?
+  quiz         Quiz?         @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  notePageId   String?
+  notePage     NotePage?     @relation(fields: [notePageId], references: [id])
+  question     String        @db.Text
+  questionType String
+  options      Json?
+  answer       String        @db.Text
+  explanation  String        @db.Text
+  orderIndex   Int
+}
+
+model PracticeProblem {
+  id            String   @id @default(cuid())
+  notePageId    String
+  notePage      NotePage @relation(fields: [notePageId], references: [id], onDelete: Cascade)
+  problem       String   @db.Text
+  hint          String   @db.Text
+  solutionSteps Json
+  finalAnswer   String   @db.Text
+  orderIndex    Int
+}
+
+model StudySession {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentId    String
+  document      Document       @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  startedAt     DateTime       @default(now())
+  endedAt       DateTime?
+  itemsReviewed Int            @default(0)
+  correctCount  Int            @default(0)
+  mode          String
+  details       Json?
+}
+
+model UserProgress {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentId   String
+  document     Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  notePageId   String?
+  notePage     NotePage? @relation(fields: [notePageId], references: [id])
+  conceptId    String?
+  status       String    @default("not_started")
+  confidence   Int       @default(0)
+  lastStudied  DateTime?
+  timeSpentSec Int       @default(0)
+
+  @@unique([userId, documentId, notePageId])
+}
+
+model ReviewSchedule {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documentId String
+  document   Document  @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  itemId     String
+  itemType   String
+  nextReview DateTime
+  interval   Int       @default(0)
+  ease       Float     @default(2.5)
+  createdAt  DateTime  @default(now())
+
+  @@unique([userId, itemId, itemType])
+}
